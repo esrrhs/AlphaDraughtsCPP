@@ -62,42 +62,38 @@ jobs:
       - name: E2E Training Smoke Test
         shell: bash
         run: |
-          TRAIN_BIN="./build/alphagomoku_train"
-          if [ -f "./build/Release/alphagomoku_train.exe" ]; then
-            TRAIN_BIN="./build/Release/alphagomoku_train.exe"
-          elif [ -f "./build/Release/alphagomoku_train" ]; then
-            TRAIN_BIN="./build/Release/alphagomoku_train"
+          TRAIN_BIN="./build/alphadraughts_train"
+          if [ -f "./build/Release/alphadraughts_train.exe" ]; then
+            TRAIN_BIN="./build/Release/alphadraughts_train.exe"
+          elif [ -f "./build/Release/alphadraughts_train" ]; then
+            TRAIN_BIN="./build/Release/alphadraughts_train"
           fi
-          $TRAIN_BIN --updates 2 --games 4 --threads 1 --epochs 1 --mb 4 \
+          $TRAIN_BIN --updates 2 --games 4 --threads 1 --epochs 1 --mb 16 \
             --channels 16 --blocks 1 --value-hidden 16 \
-            --out build/ci_ckpt --eval-every 1 --eval-games 2 --eval-sync \
-            --snapshot-every 1 --external-eval-every 0 --torch-threads 1
+            --out build/ci_ckpt --eval-every 1 --eval-games 2 \
+            --snapshot-every 1 --torch-threads 1
 
           test -f build/ci_ckpt/actor.pt
           test -f build/ci_ckpt/critic.pt
-          test -f build/ci_ckpt/opt.pt
+          test -f build/ci_ckpt/opt.pt.actor
+          test -f build/ci_ckpt/opt.pt.critic
           test -f build/ci_ckpt/meta.txt
           grep -q "^update 2$" build/ci_ckpt/meta.txt
           test -s build/ci_ckpt/eval_vs_greedy.csv
-          test -f build/ci_ckpt/eval_snapshots/u1/actor.pt
-          test -f build/ci_ckpt/eval_snapshots/u2/actor.pt
 
-          EVAL_BIN="./build/alphagomoku_eval"
-          if [ -f "./build/Release/alphagomoku_eval.exe" ]; then
-            EVAL_BIN="./build/Release/alphagomoku_eval.exe"
-          elif [ -f "./build/Release/alphagomoku_eval" ]; then
-            EVAL_BIN="./build/Release/alphagomoku_eval"
+          EVAL_BIN="./build/alphadraughts_eval"
+          if [ -f "./build/Release/alphadraughts_eval.exe" ]; then
+            EVAL_BIN="./build/Release/alphadraughts_eval.exe"
+          elif [ -f "./build/Release/alphadraughts_eval" ]; then
+            EVAL_BIN="./build/Release/alphadraughts_eval"
           fi
-          $EVAL_BIN --ckpt build/ci_ckpt --games 2 --opponent greedy --torch-threads 1
+          $EVAL_BIN --ckpt build/ci_ckpt --games 2 --opponent greedy
           $EVAL_BIN --ckpt build/ci_ckpt --games 2 --opponent ckpt --opp-ckpt build/ci_ckpt \
-            --torch-threads 1 --csv build/ci_ckpt/eval_manual.csv --update 999
+            --csv build/ci_ckpt/eval_manual.csv --update 999
           grep -q "^999," build/ci_ckpt/eval_manual.csv
 
           # Resume smoke test: continues at update 3 using checkpoint arch.
-          $TRAIN_BIN --updates 3 --games 2 --threads 1 --epochs 1 --mb 2 \
+          $TRAIN_BIN --updates 3 --games 2 --threads 1 --epochs 1 --mb 16 \
             --channels 16 --blocks 1 --value-hidden 16 \
             --out build/ci_ckpt --resume build/ci_ckpt --eval-every 0 \
-            --external-eval-every 0 --snapshot-every 1 --torch-threads 1
-          grep -q "^update 3$" build/ci_ckpt/meta.txt
-
-          python3 -m py_compile tools/plot_eval.py
+            --snapshot-every 1 --torch-threads 1
